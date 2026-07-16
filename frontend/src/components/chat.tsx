@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, Loader2, Database, RefreshCw, Sparkles, Zap, Command } from "lucide-react";
+import { Send, Loader2, RefreshCw, Zap, GitBranch, Sparkles, ArrowRight } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -11,7 +11,7 @@ interface Message {
   content: string;
 }
 
-type IndexStatus = "idle" | "cloning" | "indexing" | "done" | "error";
+type IndexStatus = "idle" | "cloning" | "done" | "error";
 
 export function Chat() {
   const { user } = useAuth();
@@ -22,20 +22,13 @@ export function Chat() {
   const [indexStatus, setIndexStatus] = useState<IndexStatus>("idle");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
   useEffect(() => {
-    scrollToBottom();
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   const handleIndexRepo = async (repoValue: string) => {
     if (!user) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "system", content: "🔐 Please sign in with GitHub first." },
-      ]);
+      setMessages((prev) => [...prev, { role: "system", content: "Please sign in with GitHub to start analyzing repositories." }]);
       return;
     }
 
@@ -51,27 +44,21 @@ export function Chat() {
         credentials: "include",
         body: JSON.stringify({ owner, repo: repoName }),
       });
-
       const data = await res.json();
 
       if (data.status === "success") {
         setIndexStatus("done");
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "system",
-            content: `✨ **${repoValue}** indexed successfully!\n\n• ${data.message || "Code + commit history ready"}\n\nAsk me anything about this repository.`,
-          },
-        ]);
+        setMessages((prev) => [...prev, {
+          role: "system",
+          content: `${repoValue} is ready! Ask me about the code, commits, architecture — anything.`,
+        }]);
       } else {
         setIndexStatus("error");
-        setMessages((prev) => [
-          ...prev,
-          { role: "system", content: `❌ ${data.detail || "Failed to index"}` },
-        ]);
+        setMessages((prev) => [...prev, { role: "system", content: `Failed to index: ${data.detail || "Unknown error"}` }]);
       }
     } catch {
       setIndexStatus("error");
+      setMessages((prev) => [...prev, { role: "system", content: "Connection error. Is the backend running?" }]);
     }
   };
 
@@ -89,10 +76,7 @@ export function Chat() {
     }
 
     if (!repo) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "system", content: "👋 **Welcome to RepoX!**\n\nEnter a GitHub repository to begin:\n`owner/repo-name`" },
-      ]);
+      setMessages((prev) => [...prev, { role: "system", content: "Welcome to RepoX!\n\nEnter a GitHub repository to begin:\nowner/repo-name" }]);
       setInput("");
       return;
     }
@@ -117,43 +101,26 @@ export function Chat() {
 
       if (!res.ok) {
         const error = await res.json();
-        setMessages((prev) => {
-          const updated = [...prev];
-          updated[updated.length - 1] = {
-            role: "system",
-            content: `❌ ${error.detail || "Failed to get response"}`,
-          };
-          return updated;
-        });
+        setMessages((prev) => { const u = [...prev]; u[u.length - 1] = { role: "system", content: error.detail || "Failed to get response" }; return u; });
         setLoading(false);
         return;
       }
 
       const reader = res.body?.getReader();
       const decoder = new TextDecoder();
-
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          const text = decoder.decode(value, { stream: true });
           setMessages((prev) => {
-            const updated = [...prev];
-            const last = updated[updated.length - 1];
-            updated[updated.length - 1] = { ...last, content: last.content + text };
-            return updated;
+            const u = [...prev];
+            u[u.length - 1] = { ...u[u.length - 1], content: u[u.length - 1].content + decoder.decode(value, { stream: true }) };
+            return u;
           });
         }
       }
     } catch {
-      setMessages((prev) => {
-        const updated = [...prev];
-        updated[updated.length - 1] = {
-          role: "system",
-          content: "❌ Connection error. Is the backend running?",
-        };
-        return updated;
-      });
+      setMessages((prev) => { const u = [...prev]; u[u.length - 1] = { role: "system", content: "Connection error." }; return u; });
     } finally {
       setLoading(false);
     }
@@ -166,30 +133,20 @@ export function Chat() {
     }
   };
 
-  const getWelcomeMessage = () => {
-    if (user) {
-      return `Welcome, **${user.login}** 👋\n\nEnter a GitHub repo to analyze:\n\n\`tiangolo/fastapi\`\n\`donnemartin/system-design-primer\`\n\`kamranahmedse/developer-roadmap\``;
-    }
-    return "Welcome to **RepoX** 🚀\n\nSign in with GitHub to start analyzing repositories.";
-  };
-
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)]">
+    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-mesh">
       {/* Repo badge */}
       {repo && (
-        <div className="border-b border-zinc-800/50 bg-zinc-900/30 backdrop-blur-sm px-4 py-2">
-          <div className="max-w-3xl mx-auto flex items-center gap-2.5 text-sm">
-            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-zinc-400 font-medium">Repository</span>
-            <span className="text-white font-semibold">{repo}</span>
+        <div className="border-b border-white/[0.04] px-5 py-2.5 glass">
+          <div className="max-w-3xl mx-auto flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <GitBranch className="w-3.5 h-3.5 text-emerald-400" />
+            </div>
+            <span className="text-sm font-medium text-emerald-400">{repo}</span>
             <button
-              onClick={() => {
-                setRepo("");
-                setIndexStatus("idle");
-                setMessages([]);
-              }}
-              className="ml-auto p-1 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 rounded-md transition-all"
-              title="Change repository"
+              onClick={() => { setRepo(""); setIndexStatus("idle"); setMessages([]); }}
+              className="ml-auto p-1.5 text-zinc-600 hover:text-zinc-300 hover:bg-white/[0.04] rounded-lg transition-all"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -197,25 +154,21 @@ export function Chat() {
         </div>
       )}
 
-      {/* Indexing progress */}
-      {(indexStatus === "cloning" || indexStatus === "indexing") && (
-        <div className="bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 border-b border-emerald-500/10 px-4 py-4">
+      {/* Indexing banner */}
+      {indexStatus === "cloning" && (
+        <div className="bg-emerald-500/[0.03] border-b border-emerald-500/[0.08] px-5 py-4">
           <div className="max-w-3xl mx-auto flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center animate-pulse-glow">
               <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
             </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-emerald-300">
-                {indexStatus === "cloning" ? "Cloning repository..." : "Indexing files..."}
-              </p>
-              <p className="text-xs text-emerald-400/50 mt-0.5">
-                {indexStatus === "cloning"
-                  ? "Downloading code and commit history"
-                  : "Creating embeddings for search"}
-              </p>
+            <div>
+              <p className="text-sm font-medium text-emerald-300">Indexing repository...</p>
+              <p className="text-xs text-emerald-400/40">Cloning, reading files, and creating embeddings</p>
             </div>
-            <div className="w-28 h-1 bg-zinc-800 rounded-full overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full animate-pulse" />
+            <div className="ml-auto flex gap-1">
+              <div className="w-1 h-4 rounded-full bg-emerald-500/60 animate-pulse" style={{ animationDelay: "0s" }} />
+              <div className="w-1 h-4 rounded-full bg-emerald-500/60 animate-pulse" style={{ animationDelay: "0.2s" }} />
+              <div className="w-1 h-4 rounded-full bg-emerald-500/60 animate-pulse" style={{ animationDelay: "0.4s" }} />
             </div>
           </div>
         </div>
@@ -223,40 +176,59 @@ export function Chat() {
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
-          {messages.length === 0 && (
-            <div className="text-center py-12">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-zinc-800/50 border border-zinc-700/50 mb-6">
-                <Zap className="w-8 h-8 text-emerald-400" />
+        <div className="max-w-3xl mx-auto px-5 py-8 space-y-5">
+          {/* Empty state */}
+          
+            {messages.length === 0 && (
+            <div className="text-center py-24 animate-fade-in">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 mb-6">
+                <Zap className="w-7 h-7 text-emerald-400" />
               </div>
-              <div className="text-zinc-300 text-sm leading-relaxed whitespace-pre-wrap max-w-md mx-auto">
-                {getWelcomeMessage()}
-              </div>
+
+              <h2 className="text-xl font-semibold text-white mb-2">
+                {user ? `Hey, ${user.login}` : "Welcome to RepoX"}
+              </h2>
+              
+              <p className="text-sm text-zinc-500 mb-8 max-w-md mx-auto leading-relaxed">
+                {user
+                  ? "Enter any GitHub repo below and chat with its code, commits, and architecture."
+                  : "Sign in with GitHub to start analyzing repositories."}
+              </p>
+
+              {user && (
+                <div className="flex flex-wrap justify-center gap-3">
+                  <div className="flex items-center gap-2 px-3.5 py-2 bg-white/[0.02] border border-white/[0.04] rounded-xl text-xs text-zinc-400">
+                    <GitBranch className="w-3.5 h-3.5 text-emerald-400" />
+                    Code & commits
+                  </div>
+                  <div className="flex items-center gap-2 px-3.5 py-2 bg-white/[0.02] border border-white/[0.04] rounded-xl text-xs text-zinc-400">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                    AI-powered search
+                  </div>
+                  <div className="flex items-center gap-2 px-3.5 py-2 bg-white/[0.02] border border-white/[0.04] rounded-xl text-xs text-zinc-400">
+                    <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                    Streaming responses
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
+          {/* Message list */}
           {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-            >
+            <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} animate-fade-in`}>
               <div
                 className={`max-w-[85%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed ${
                   msg.role === "user"
                     ? "bg-gradient-to-br from-emerald-600 to-emerald-700 text-white shadow-lg shadow-emerald-900/20"
                     : msg.role === "system"
-                    ? "bg-zinc-800/30 border border-zinc-700/30 text-zinc-300"
-                    : `bg-zinc-800/50 border border-zinc-700/30 text-zinc-200 message-content ${
-                        loading && i === messages.length - 1 ? "streaming-cursor" : ""
-                      }`
+                    ? "bg-white/[0.02] border border-white/[0.04] text-zinc-400"
+                    : `bg-white/[0.02] border border-white/[0.04] text-zinc-200 message-content ${loading && i === messages.length - 1 ? "streaming-cursor" : ""}`
                 }`}
               >
-                {/* Render markdown-like bold */}
                 {msg.content.split(/(\*\*.*?\*\*)/).map((part, j) =>
                   part.startsWith("**") && part.endsWith("**") ? (
-                    <strong key={j} className="text-white font-semibold">
-                      {part.slice(2, -2)}
-                    </strong>
+                    <strong key={j} className="text-white font-semibold">{part.slice(2, -2)}</strong>
                   ) : (
                     <span key={j}>{part}</span>
                   )
@@ -265,15 +237,16 @@ export function Chat() {
             </div>
           ))}
 
+          {/* Thinking indicator */}
           {loading && messages[messages.length - 1]?.content === "" && (
-            <div className="flex justify-start">
-              <div className="bg-zinc-800/50 border border-zinc-700/30 rounded-2xl px-5 py-3.5 flex items-center gap-3">
-                <div className="flex gap-1">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]" />
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]" />
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce" />
+            <div className="flex justify-start animate-fade-in">
+              <div className="bg-white/[0.02] border border-white/[0.04] rounded-2xl px-5 py-3.5 flex items-center gap-3">
+                <div className="flex gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce" />
                 </div>
-                <span className="text-xs text-zinc-500">Thinking...</span>
+                <span className="text-xs text-zinc-600">Analyzing...</span>
               </div>
             </div>
           )}
@@ -282,42 +255,33 @@ export function Chat() {
       </div>
 
       {/* Input */}
-      <div className="border-t border-zinc-800/50 bg-zinc-950/80 backdrop-blur-sm">
-        <div className="max-w-3xl mx-auto px-4 py-4">
-          <div className="flex gap-3 items-end">
-            <div className="flex-1 relative">
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={
-                  repo ? "Ask anything about this repo..." : "Enter a repo: owner/repo-name"
-                }
-                rows={1}
-                className="w-full bg-zinc-800/50 border border-zinc-700/50 rounded-2xl px-5 py-3.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/50 placeholder:text-zinc-500 transition-all"
-                disabled={indexStatus === "cloning"}
-              />
-              {!input && (
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-1 text-zinc-600">
-                  <Command className="w-3 h-3" />
-                  <span className="text-xs">Enter</span>
-                </div>
-              )}
-            </div>
+      <div className="border-t border-white/[0.04] p-5">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex gap-3 items-end bg-white/[0.02] border border-white/[0.04] rounded-2xl p-2 focus-within:border-emerald-500/20 focus-within:bg-white/[0.03] transition-all">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={repo ? "Ask about this repository..." : "Enter a GitHub repo: owner/repo-name"}
+              rows={1}
+              className="flex-1 bg-transparent px-3 py-2 text-sm resize-none focus:outline-none placeholder:text-zinc-600 text-white"
+              disabled={indexStatus === "cloning"}
+            />
             <button
               onClick={handleSend}
               disabled={!input.trim() || loading}
-              className="p-3.5 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:from-zinc-700 disabled:to-zinc-700 disabled:cursor-not-allowed rounded-2xl transition-all shadow-lg shadow-emerald-900/20 active:scale-95 flex-shrink-0"
+              className="p-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-white/[0.04] disabled:text-zinc-700 rounded-xl transition-all shadow-lg shadow-emerald-900/20 active:scale-95 flex-shrink-0 group"
             >
               {loading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Send className="w-5 h-5" />
+                <ArrowRight className="w-4 h-4 text-white group-disabled:text-zinc-700 transition-colors" />
               )}
             </button>
           </div>
-          <p className="text-[11px] text-zinc-600 text-center mt-3">
-            RepoX analyzes code & commit history · AI responses may vary
+          <p className="text-[10px] text-zinc-700 text-center mt-3">
+            <Sparkles className="w-3 h-3 inline mr-1 text-emerald-600" />
+            RepoX analyzes code & commits · AI responses may vary
           </p>
         </div>
       </div>

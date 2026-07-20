@@ -1,7 +1,8 @@
 """Query using Groq for fast chat + Ollama for reliable embeddings."""
 
 from langchain_groq import ChatGroq
-from langchain_ollama import OllamaEmbeddings
+from langchain_community.embeddings import HuggingFaceHubEmbeddings
+import os
 from langchain_community.vectorstores import Chroma
 from app.rag.indexer import CHROMA_DIR
 

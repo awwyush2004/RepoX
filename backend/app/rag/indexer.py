@@ -3,7 +3,8 @@
 import os
 from pathlib import Path
 from git import Repo
-from langchain_ollama import OllamaEmbeddings
+from langchain_community.embeddings import HuggingFaceHubEmbeddings
+import os
 from langchain_community.vectorstores import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
@@ -14,8 +15,10 @@ CHROMA_DIR = Path("./data/chroma")
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 CHROMA_DIR.mkdir(parents=True, exist_ok=True)
 
-embeddings = OllamaEmbeddings(model="all-minilm")
-
+embeddings = HuggingFaceHubEmbeddings(
+    huggingfacehub_api_token=os.getenv("HF_TOKEN"),
+    model="sentence-transformers/all-MiniLM-L6-v2"
+)
 
 def get_repo_path(owner: str, repo: str) -> Path:
     return DATA_DIR / f"{owner}_{repo}"
